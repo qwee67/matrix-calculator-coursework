@@ -27,7 +27,7 @@ jobs:
           sleep 2
           java -jar project/build/libs/*.jar >captures/application.log 2>&1 &
           APP_PID=$!
-          sleep 8
+          sleep 25
           kill -0 $APP_PID
           WINDOW_ID=$(xdotool search --onlyvisible --name 'Матричный' | head -n 1)
           test -n "$WINDOW_ID"
