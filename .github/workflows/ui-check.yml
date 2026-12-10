@@ -19,7 +19,7 @@ jobs:
           chmod +x project/gradlew
           cd project
           ./gradlew jar
-      - name: Inspect application window
+      - name: Exercise application window
         run: |
           mkdir -p captures
           Xvfb :99 -screen 0 1280x900x24 >/tmp/xvfb.log 2>&1 &
@@ -31,8 +31,43 @@ jobs:
           kill -0 $APP_PID
           WINDOW_ID=$(xdotool search --onlyvisible --name 'Матричный' | head -n 1)
           test -n "$WINDOW_ID"
+          printf '1 2\n3 4\n' > /tmp/matrix_a.txt
+          printf '5 6\n7 8\n' > /tmp/matrix_b.txt
+          printf '1 2 3\n4 5 6\n' > /tmp/matrix_c.txt
+          xdotool mousemove --window "$WINDOW_ID" 250 24 click 1 type /tmp/matrix_a.txt
+          xdotool mousemove --window "$WINDOW_ID" 250 58 click 1 type /tmp/matrix_b.txt
+          xdotool mousemove --window "$WINDOW_ID" 85 568 click 1
+          sleep 2
           xdotool mousemove 1200 800
-          import -window "$WINDOW_ID" captures/01-start.png
+          import -window "$WINDOW_ID" captures/01-loaded.png
+          xdotool mousemove --window "$WINDOW_ID" 240 568 click 1
+          sleep 1
+          xdotool mousemove 1200 800
+          import -window "$WINDOW_ID" captures/02-add.png
+          xdotool mousemove --window "$WINDOW_ID" 380 568 click 1
+          sleep 1
+          xdotool mousemove 1200 800
+          import -window "$WINDOW_ID" captures/03-subtract.png
+          xdotool mousemove --window "$WINDOW_ID" 85 600 click 1
+          sleep 1
+          xdotool mousemove 1200 800
+          import -window "$WINDOW_ID" captures/04-multiply.png
+          xdotool mousemove --window "$WINDOW_ID" 240 600 click 1
+          sleep 1
+          xdotool mousemove 1200 800
+          import -window "$WINDOW_ID" captures/05-det-a.png
+          xdotool mousemove --window "$WINDOW_ID" 380 600 click 1
+          sleep 1
+          xdotool mousemove 1200 800
+          import -window "$WINDOW_ID" captures/06-det-b.png
+          xdotool mousemove --window "$WINDOW_ID" 250 58 click 1 key ctrl+a type /tmp/matrix_c.txt
+          xdotool mousemove --window "$WINDOW_ID" 85 568 click 1
+          sleep 1
+          xdotool mousemove --window "$WINDOW_ID" 240 568 click 1
+          sleep 2
+          xdotool mousemove 1200 800
+          import -window root captures/07-error.png
+          grep 'Выполнена операция' captures/application.log
           kill $APP_PID
       - uses: actions/upload-artifact@v4
         if: always()
