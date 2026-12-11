@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -44,6 +45,7 @@ class MatrixTest {
         assertEquals("-2", Matrix.format(matrix(new String[][] {{"0", "1"}, {"2", "3"}}).determinant()));
         assertEquals("0", Matrix.format(matrix(new String[][] {{"1", "2"}, {"2", "4"}}).determinant()));
         assertEquals("0.001", Matrix.format(matrix(new String[][] {{"0.001"}}).determinant()));
+        assertEquals(BigDecimal.ZERO, matrix(new String[][] {{"0.0", "1"}, {"0", "2"}}).determinant());
     }
 
     /** Проверяет чтение десятичных чисел и отказ при неверной ширине строки. */
@@ -55,5 +57,32 @@ class MatrixTest {
         assertThrows(IOException.class, () -> Matrix.read(file));
         Files.writeString(file, "1 2\n3 abc\n", StandardCharsets.UTF_8);
         assertThrows(IOException.class, () -> Matrix.read(file));
+    }
+
+    /** Сравнивает метод Барейса с независимой формулой определителя 3 × 3. */
+    @Test void determinantsOfManySmallMatrices() {
+        Random random = new Random(271828);
+        for (int sample = 0; sample < 200; sample++) {
+            int[][] a = new int[3][3];
+            String[][] values = new String[3][3];
+            for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) {
+                a[i][j] = random.nextInt(11) - 5;
+                values[i][j] = Integer.toString(a[i][j]);
+            }
+            int expected = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
+                    - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                    + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+            assertEquals(Integer.toString(expected), Matrix.format(matrix(values).determinant()));
+        }
+    }
+
+    /** Проверяет BOM, пустые строки и диагностику исходной строки. */
+    @Test void fileParsingKeepsPhysicalLineNumbers(@TempDir Path temp) throws IOException {
+        Path file = temp.resolve("matrix.txt");
+        Files.writeString(file, "\uFEFF1,5 2\n\n3 4\n", StandardCharsets.UTF_8);
+        assertEquals("1.5\t2\n3\t4", Matrix.read(file).toString().replace("\r\n", "\n"));
+        Files.writeString(file, "\uFEFF1 2\n\n3 bad\n", StandardCharsets.UTF_8);
+        IOException exception = assertThrows(IOException.class, () -> Matrix.read(file));
+        assertEquals("Строка 3: неверное число «bad».", exception.getMessage());
     }
 }

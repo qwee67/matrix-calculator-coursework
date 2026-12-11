@@ -11,11 +11,17 @@ import java.util.List;
 public final class Matrix {
     /** Максимальное число строк или столбцов в одном файле. */
     public static final int MAX_DIMENSION = 30;
+    /** Элементы матрицы. */
     private final BigDecimal[][] elements;
+    /** Число строк. */
     private final int rows;
+    /** Число столбцов. */
     private final int columns;
 
-    /** Создаёт матрицу и проверяет прямоугольность входного массива. */
+    /** Создаёт матрицу и проверяет прямоугольность входного массива.
+     * @param source прямоугольный массив элементов
+     * @throws IllegalArgumentException если размеры или элементы недопустимы
+     */
     public Matrix(BigDecimal[][] source) {
         if (source == null || source.length == 0 || source.length > MAX_DIMENSION
                 || source[0] == null || source[0].length == 0
@@ -36,14 +42,22 @@ public final class Matrix {
         }
     }
 
-    /** Возвращает число строк. */
+    /** Возвращает число строк.
+     * @return число строк */
     public int rows() { return rows; }
-    /** Возвращает число столбцов. */
+    /** Возвращает число столбцов.
+     * @return число столбцов */
     public int columns() { return columns; }
-    /** Возвращает элемент с индексами, начинающимися с нуля. */
+    /** Возвращает элемент с индексами, начинающимися с нуля.
+     * @param row номер строки
+     * @param column номер столбца
+     * @return элемент матрицы */
     public BigDecimal get(int row, int column) { return elements[row][column]; }
 
-    /** Каждая непустая строка файла содержит одну строку матрицы. */
+    /** Каждая непустая строка файла содержит одну строку матрицы.
+     * @param path путь к UTF-8 файлу
+     * @return прочитанная матрица
+     * @throws IOException при ошибке чтения или неверном формате */
     public static Matrix read(Path path) throws IOException {
         List<String> lines = Files.readAllLines(path, StandardCharsets.UTF_8);
         List<BigDecimal[]> data = new ArrayList<>();
@@ -59,27 +73,40 @@ public final class Matrix {
             if (parts.length != width) throw new IOException("Строка " + lineNumber + ": неверное число элементов.");
             if (width > MAX_DIMENSION || data.size() >= MAX_DIMENSION)
                 throw new IOException("Размер матрицы не должен превышать 30 × 30.");
-            BigDecimal[] row = new BigDecimal[width];
-            for (int j = 0; j < width; j++) {
-                String value = parts[j].replace(',', '.');
-                if (!value.matches("[+-]?\\d+(\\.\\d+)?") || value.length() > 50)
-                    throw new IOException("Строка " + lineNumber + ": неверное число «" + parts[j] + "».");
-                try { row[j] = new BigDecimal(value); }
-                catch (NumberFormatException ex) { throw new IOException("Неверное число: " + parts[j], ex); }
-            }
-            data.add(row);
+            data.add(parseRow(parts, lineNumber));
         }
         if (data.isEmpty()) throw new IOException("Файл не содержит матрицу.");
         return new Matrix(data.toArray(new BigDecimal[0][]));
     }
 
-    /** Проверяет допустимость поэлементной операции с другой матрицей. */
+    /** Разбирает элементы одной строки, сохраняя номер строки в сообщении об ошибке.
+     * @param parts строковые представления чисел
+     * @param lineNumber номер строки исходного файла
+     * @return элементы строки
+     * @throws IOException при неверном числе */
+    private static BigDecimal[] parseRow(String[] parts, int lineNumber) throws IOException {
+        BigDecimal[] row = new BigDecimal[parts.length];
+        for (int j = 0; j < parts.length; j++) {
+            String value = parts[j].replace(',', '.');
+            if (!value.matches("[+-]?\\d+(\\.\\d+)?") || value.length() > 50)
+                throw new IOException("Строка " + lineNumber + ": неверное число «" + parts[j] + "».");
+            try { row[j] = new BigDecimal(value); }
+            catch (NumberFormatException ex) { throw new IOException("Неверное число: " + parts[j], ex); }
+        }
+        return row;
+    }
+
+    /** Проверяет допустимость поэлементной операции с другой матрицей.
+     * @param other вторая матрица
+     * @throws IllegalArgumentException если размеры отличаются */
     private void requireSameSize(Matrix other) {
         if (other == null || rows != other.rows || columns != other.columns)
             throw new IllegalArgumentException("Для сложения и вычитания размеры матриц должны совпадать.");
     }
 
-    /** Возвращает сумму матриц одинакового размера. */
+    /** Возвращает сумму матриц одинакового размера.
+     * @param other второе слагаемое
+     * @return матрица суммы */
     public Matrix add(Matrix other) {
         requireSameSize(other);
         BigDecimal[][] result = new BigDecimal[rows][columns];
@@ -88,7 +115,9 @@ public final class Matrix {
         return new Matrix(result);
     }
 
-    /** Возвращает разность текущей и переданной матрицы. */
+    /** Возвращает разность текущей и переданной матрицы.
+     * @param other вычитаемая матрица
+     * @return матрица разности */
     public Matrix subtract(Matrix other) {
         requireSameSize(other);
         BigDecimal[][] result = new BigDecimal[rows][columns];
@@ -97,7 +126,10 @@ public final class Matrix {
         return new Matrix(result);
     }
 
-    /** Возвращает произведение текущей матрицы на переданную. */
+    /** Возвращает произведение текущей матрицы на переданную.
+     * @param other правый множитель
+     * @return матрица произведения
+     * @throws IllegalArgumentException если размеры несовместимы */
     public Matrix multiply(Matrix other) {
         if (other == null || columns != other.rows)
             throw new IllegalArgumentException("Для A × B число столбцов A должно равняться числу строк B.");
@@ -113,29 +145,56 @@ public final class Matrix {
         return new Matrix(result);
     }
 
-    /** Точный определитель методом Барейса после масштабирования до целых. */
+    /** Точный определитель методом Барейса после масштабирования до целых.
+     * @return определитель квадратной матрицы
+     * @throws IllegalArgumentException если матрица не квадратная */
     public BigDecimal determinant() {
         if (rows != columns) throw new IllegalArgumentException("Определитель существует только для квадратной матрицы.");
+        int scale = maxScale();
+        BigInteger[][] work = scaledElements(scale);
+        if (rows == 1) return new BigDecimal(work[0][0], scale);
+        BigInteger value = bareiss(work);
+        if (value == null) return BigDecimal.ZERO;
+        return new BigDecimal(value, scale * rows);
+    }
+
+    /** Определяет общий масштаб для точного перехода к целым числам.
+     * @return максимальное число знаков после запятой */
+    private int maxScale() {
         int scale = 0;
         for (BigDecimal[] row : elements) for (BigDecimal value : row)
             scale = Math.max(scale, value.scale());
+        return scale;
+    }
+
+    /** Создаёт целочисленную копию матрицы с заданным масштабом.
+     * @param scale общий десятичный масштаб
+     * @return массив масштабированных элементов */
+    private BigInteger[][] scaledElements(int scale) {
         BigInteger[][] work = new BigInteger[rows][rows];
         for (int i = 0; i < rows; i++) for (int j = 0; j < rows; j++)
             work[i][j] = elements[i][j].movePointRight(scale).toBigIntegerExact();
-        if (rows == 1) return new BigDecimal(work[0][0], scale);
+        return work;
+    }
+
+    /** Вычисляет определитель целочисленной копии.
+     * @param work квадратный массив, изменяемый при вычислении
+     * @return определитель или null при отсутствии ведущего элемента */
+    private static BigInteger bareiss(BigInteger[][] work) {
+        int size = work.length;
         BigInteger previous = BigInteger.ONE;
         int sign = 1;
-        for (int k = 0; k < rows - 1; k++) {
+        for (int k = 0; k < size - 1; k++) {
             int pivot = k;
-            while (pivot < rows && work[pivot][k].signum() == 0) pivot++;
-            if (pivot == rows) return BigDecimal.ZERO;
+            while (pivot < size && work[pivot][k].signum() == 0) pivot++;
+            if (pivot == size) return null;
             if (pivot != k) {
                 BigInteger[] temp = work[k]; work[k] = work[pivot]; work[pivot] = temp;
                 sign = -sign;
             }
             BigInteger leading = work[k][k];
-            for (int i = k + 1; i < rows; i++) {
-                for (int j = k + 1; j < rows; j++) {
+            for (int i = k + 1; i < size; i++) {
+                for (int j = k + 1; j < size; j++) {
                     BigInteger numerator = work[i][j].multiply(leading).subtract(work[i][k].multiply(work[k][j]));
                     work[i][j] = numerator.divide(previous);
                 }
@@ -143,18 +202,21 @@ public final class Matrix {
             }
             previous = leading;
         }
-        BigInteger value = work[rows - 1][rows - 1];
+        BigInteger value = work[size - 1][size - 1];
         if (sign < 0) value = value.negate();
-        return new BigDecimal(value, scale * rows);
+        return value;
     }
 
-    /** Форматирует число без экспоненты и незначащих конечных нулей. */
+    /** Форматирует число без экспоненты и незначащих конечных нулей.
+     * @param value исходное число
+     * @return десятичное представление */
     public static String format(BigDecimal value) {
         if (value.signum() == 0) return "0";
         return value.stripTrailingZeros().toPlainString();
     }
 
-    /** Возвращает строки матрицы с табуляцией между элементами. */
+    /** Возвращает строки матрицы с табуляцией между элементами.
+     * @return текстовое представление матрицы */
     @Override public String toString() {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < rows; i++) {

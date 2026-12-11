@@ -22,15 +22,25 @@ import org.apache.logging.log4j.Logger;
 
 /** Графическое приложение для работы с двумя матрицами из файлов. */
 public final class MatrixApplication extends Application {
+    /** Журнал пользовательских действий. */
     private static final Logger LOG = LogManager.getLogger(MatrixApplication.class);
+    /** Путь к первому файлу. */
     private final TextField pathA = new TextField();
+    /** Путь ко второму файлу. */
     private final TextField pathB = new TextField();
+    /** Просмотр первой матрицы. */
     private final TextArea viewA = textArea();
+    /** Просмотр второй матрицы. */
     private final TextArea viewB = textArea();
+    /** Область результата. */
     private final TextArea result = textArea();
+    /** Состояние последней операции. */
     private final Label status = new Label("Выберите два файла и загрузите матрицы.");
+    /** Первая загруженная матрица. */
     private Matrix matrixA;
+    /** Вторая загруженная матрица. */
     private Matrix matrixB;
+    /** Главное окно приложения. */
     private Stage stage;
 
     /** Создаёт окно, элементы управления и обработчики пользовательских действий. */
@@ -49,7 +59,8 @@ public final class MatrixApplication extends Application {
         LOG.info("Приложение запущено");
     }
 
-    /** Создаёт нередактируемое поле просмотра матрицы или результата. */
+    /** Создаёт нередактируемое поле просмотра матрицы или результата.
+     * @return подготовленное текстовое поле */
     private static TextArea textArea() {
         TextArea area = new TextArea();
         area.setEditable(false);
@@ -59,7 +70,10 @@ public final class MatrixApplication extends Application {
         return area;
     }
 
-    /** Создаёт строку ввода пути и кнопку выбора файла. */
+    /** Создаёт строку ввода пути и кнопку выбора файла.
+     * @param title подпись поля
+     * @param input поле пути
+     * @return строка элементов управления */
     private HBox pathRow(String title, TextField input) {
         Button browse = new Button("Обзор...");
         browse.setOnAction(event -> chooseFile(input));
@@ -67,7 +81,8 @@ public final class MatrixApplication extends Application {
         return new HBox(8, new Label(title), input, browse);
     }
 
-    /** Открывает файловый диалог и помещает выбранный путь в поле. */
+    /** Открывает файловый диалог и помещает выбранный путь в поле.
+     * @param input поле, в которое записывается путь */
     private void chooseFile(TextField input) {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Выберите файл матрицы");
@@ -76,7 +91,8 @@ public final class MatrixApplication extends Application {
         if (selected != null) input.setText(selected.getAbsolutePath());
     }
 
-    /** Размещает два исходных массива и область результата рядом. */
+    /** Размещает два исходных массива и область результата рядом.
+     * @return панель просмотра */
     private HBox panels() {
         HBox row = new HBox(10, panel("Матрица A", viewA), panel("Матрица B", viewB),
                 panel("Результат", result));
@@ -84,7 +100,10 @@ public final class MatrixApplication extends Application {
         return row;
     }
 
-    /** Создаёт подписанную область просмотра. */
+    /** Создаёт подписанную область просмотра.
+     * @param caption подпись области
+     * @param area поле просмотра
+     * @return контейнер с подписью и полем */
     private static VBox panel(String caption, TextArea area) {
         VBox box = new VBox(5, new Label(caption), area);
         HBox.setHgrow(box, Priority.ALWAYS);
@@ -92,7 +111,8 @@ public final class MatrixApplication extends Application {
         return box;
     }
 
-    /** Создаёт кнопки загрузки и пяти математических операций. */
+    /** Создаёт кнопки загрузки и пяти математических операций.
+     * @return сетка кнопок */
     private GridPane actions() {
         GridPane grid = new GridPane();
         grid.setHgap(8);
@@ -106,7 +126,10 @@ public final class MatrixApplication extends Application {
         return grid;
     }
 
-    /** Создаёт кнопку и связывает её нажатие с действием. */
+    /** Создаёт кнопку и связывает её нажатие с действием.
+     * @param text подпись кнопки
+     * @param action выполняемая команда
+     * @return настроенная кнопка */
     private static Button button(String text, Runnable action) {
         Button button = new Button(text);
         button.setMaxWidth(Double.MAX_VALUE);
@@ -150,11 +173,16 @@ public final class MatrixApplication extends Application {
 
     /** Представляет операцию над двумя загруженными матрицами. */
     @FunctionalInterface private interface Operation {
-        /** Выполняет операцию и возвращает готовое к отображению значение. */
+        /** Выполняет операцию и возвращает готовое к отображению значение.
+         * @param first первая матрица
+         * @param second вторая матрица
+         * @return результат для отображения */
         String run(Matrix first, Matrix second);
     }
 
-    /** Выполняет операцию и показывает результат либо объяснение ошибки. */
+    /** Выполняет операцию и показывает результат либо объяснение ошибки.
+     * @param caption название операции
+     * @param operation вычисление для загруженных матриц */
     private void calculate(String caption, Operation operation) {
         if (matrixA == null || matrixB == null) {
             LOG.warn("Операция {} отклонена: матрицы не загружены", caption);
@@ -173,7 +201,8 @@ public final class MatrixApplication extends Application {
         }
     }
 
-    /** Показывает сообщение об ошибке в строке состояния и диалоге. */
+    /** Показывает сообщение об ошибке в строке состояния и диалоге.
+     * @param message описание ошибки */
     private void showError(String message) {
         status.setText(message);
         Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -189,7 +218,8 @@ public final class MatrixApplication extends Application {
         LOG.info("Приложение завершено");
     }
 
-    /** Запускает интерфейс JavaFX. */
+    /** Запускает интерфейс JavaFX.
+     * @param args аргументы командной строки */
     public static void main(String[] args) {
         launch(args);
     }
