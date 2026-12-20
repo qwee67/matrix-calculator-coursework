@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'ru.course'
-version = '1.0'
+version = '1.2.0'
 repositories { mavenCentral() }
 
 application { mainClass = 'Launcher' }
@@ -25,7 +25,10 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 16
 }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'skipped', 'failed' }
+}
 javadoc {
     options.encoding = 'UTF-8'
     options.charSet = 'UTF-8'

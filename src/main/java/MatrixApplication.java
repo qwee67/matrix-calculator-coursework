@@ -8,7 +8,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
@@ -43,8 +42,10 @@ public final class MatrixApplication extends Application {
     /** Главное окно приложения. */
     private Stage stage;
 
-    /** Создаёт окно, элементы управления и обработчики пользовательских действий. */
-    @Override public void start(Stage primaryStage) {
+    /** Создаёт окно, элементы управления и обработчики пользовательских действий.
+     * @param primaryStage главное окно JavaFX */
+    @Override
+    public void start(Stage primaryStage) {
         stage = primaryStage;
         pathA.textProperty().addListener((observable, before, after) -> invalidateMatrices());
         pathB.textProperty().addListener((observable, before, after) -> invalidateMatrices());
@@ -87,8 +88,15 @@ public final class MatrixApplication extends Application {
         FileChooser chooser = new FileChooser();
         chooser.setTitle("Выберите файл матрицы");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Текстовые файлы", "*.txt"));
-        File selected = chooser.showOpenDialog(stage);
-        if (selected != null) input.setText(selected.getAbsolutePath());
+        try {
+            File selected = chooser.showOpenDialog(stage);
+            if (selected != null) {
+                input.setText(selected.getAbsolutePath());
+            }
+        } catch (IllegalStateException | SecurityException exception) {
+            LOG.warn("Ошибка диалога выбора файла", exception);
+            showError("Не удалось открыть диалог выбора файла.");
+        }
     }
 
     /** Размещает два исходных массива и область результата рядом.
@@ -118,11 +126,11 @@ public final class MatrixApplication extends Application {
         grid.setHgap(8);
         grid.setVgap(8);
         grid.add(button("Загрузить матрицы", this::loadMatrices), 0, 0);
-        grid.add(button("A + B", () -> calculate("A + B", (a,b) -> a.add(b).toString())), 1, 0);
-        grid.add(button("A - B", () -> calculate("A - B", (a,b) -> a.subtract(b).toString())), 2, 0);
-        grid.add(button("A × B", () -> calculate("A × B", (a,b) -> a.multiply(b).toString())), 0, 1);
-        grid.add(button("Определитель A", () -> calculate("det(A)", (a,b) -> Matrix.format(a.determinant()))), 1, 1);
-        grid.add(button("Определитель B", () -> calculate("det(B)", (a,b) -> Matrix.format(b.determinant()))), 2, 1);
+        grid.add(button("A + B", () -> calculate("A + B", (a, b) -> a.add(b).toString())), 1, 0);
+        grid.add(button("A - B", () -> calculate("A - B", (a, b) -> a.subtract(b).toString())), 2, 0);
+        grid.add(button("A × B", () -> calculate("A × B", (a, b) -> a.multiply(b).toString())), 0, 1);
+        grid.add(button("Определитель A", () -> calculate("det(A)", (a, b) -> Matrix.format(a.determinant()))), 1, 1);
+        grid.add(button("Определитель B", () -> calculate("det(B)", (a, b) -> Matrix.format(b.determinant()))), 2, 1);
         return grid;
     }
 
@@ -150,29 +158,57 @@ public final class MatrixApplication extends Application {
     /** Считывает оба файла и обновляет окно только после успешной загрузки пары. */
     private void loadMatrices() {
         try {
-            if (pathA.getText().trim().isEmpty() || pathB.getText().trim().isEmpty()) {
-                throw new IOException("Укажите оба файла.");
-            }
-            Matrix first = Matrix.read(Path.of(pathA.getText().trim()));
-            Matrix second = Matrix.read(Path.of(pathB.getText().trim()));
-            matrixA = first;
-            matrixB = second;
-            viewA.setText(first.toString());
-            viewB.setText(second.toString());
-            result.clear();
-            status.setText("Матрицы загружены: A " + first.rows() + " × " + first.columns()
-                    + "; B " + second.rows() + " × " + second.columns() + ".");
-            LOG.info("Матрицы загружены: A {}x{}, B {}x{}", first.rows(), first.columns(),
-                    second.rows(), second.columns());
-        } catch (IOException | InvalidPathException exception) {
-            invalidateMatrices();
-            LOG.warn("Ошибка загрузки матриц: {}", exception.getMessage());
-            showError("Не удалось загрузить матрицы: " + exception.getMessage());
+            validatePaths();
+            Matrix first = readMatrix(pathA);
+            Matrix second = readMatrix(pathB);
+            displayLoadedMatrices(first, second);
+        } catch (IOException | InvalidPathException | SecurityException exception) {
+            handleLoadError(exception);
         }
     }
 
+    /** Проверяет наличие обоих путей перед загрузкой.
+     * @throws IOException если хотя бы один путь не указан */
+    private void validatePaths() throws IOException {
+        if (pathA.getText().trim().isEmpty() || pathB.getText().trim().isEmpty()) {
+            throw new IOException("Укажите оба файла.");
+        }
+    }
+
+    /** Считывает матрицу из файла, указанного в поле.
+     * @param input поле пути
+     * @return прочитанная матрица
+     * @throws IOException при ошибке чтения */
+    private static Matrix readMatrix(TextField input) throws IOException {
+        return Matrix.read(Path.of(input.getText().trim()));
+    }
+
+    /** Обновляет окно только после успешной загрузки двух матриц.
+     * @param first первая матрица
+     * @param second вторая матрица */
+    private void displayLoadedMatrices(Matrix first, Matrix second) {
+        matrixA = first;
+        matrixB = second;
+        viewA.setText(first.toString());
+        viewB.setText(second.toString());
+        result.clear();
+        status.setText("Матрицы загружены: A " + first.rows() + " × " + first.columns()
+                + "; B " + second.rows() + " × " + second.columns() + ".");
+        LOG.info("Матрицы загружены: A {}x{}, B {}x{}", first.rows(), first.columns(),
+                second.rows(), second.columns());
+    }
+
+    /** Очищает устаревшие данные и показывает причину отказа.
+     * @param exception возникшая ошибка */
+    private void handleLoadError(Exception exception) {
+        invalidateMatrices();
+        LOG.warn("Ошибка загрузки матриц: {}", exception.getMessage());
+        showError("Не удалось загрузить матрицы: " + exception.getMessage());
+    }
+
     /** Представляет операцию над двумя загруженными матрицами. */
-    @FunctionalInterface private interface Operation {
+    @FunctionalInterface
+    private interface Operation {
         /** Выполняет операцию и возвращает готовое к отображению значение.
          * @param first первая матрица
          * @param second вторая матрица
@@ -194,7 +230,7 @@ public final class MatrixApplication extends Application {
             result.setText(caption + ":\n\n" + value);
             status.setText("Выполнена операция " + caption + ".");
             LOG.info("Выполнена операция {}", caption);
-        } catch (IllegalArgumentException exception) {
+        } catch (IllegalArgumentException | ArithmeticException exception) {
             result.clear();
             LOG.warn("Операция {} отклонена: {}", caption, exception.getMessage());
             showError(exception.getMessage());
@@ -214,7 +250,8 @@ public final class MatrixApplication extends Application {
     }
 
     /** Фиксирует завершение работы приложения. */
-    @Override public void stop() {
+    @Override
+    public void stop() {
         LOG.info("Приложение завершено");
     }
 
