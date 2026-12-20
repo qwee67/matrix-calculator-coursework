@@ -67,7 +67,25 @@ jobs:
           sleep 2
           xdotool mousemove 1200 800
           import -window root captures/07-error.png
+          xdotool key Return
+          sleep 1
+          printf '1 2\n3 abc\n' > /tmp/matrix_bad.txt
+          xdotool mousemove --window "$WINDOW_ID" 250 58 click 1 key ctrl+a type /tmp/matrix_bad.txt
+          xdotool mousemove --window "$WINDOW_ID" 85 568 click 1
+          sleep 2
+          xdotool mousemove 1200 800
+          import -window root captures/08-invalid-number.png
+          xdotool key Return
+          sleep 1
+          xdotool mousemove --window "$WINDOW_ID" 240 568 click 1
+          sleep 2
+          xdotool mousemove 1200 800
+          import -window root captures/09-not-loaded.png
           grep 'Выполнена операция' captures/application.log
+          grep 'Ошибка загрузки матриц' captures/application.log
+          grep 'матрицы не загружены' captures/application.log
+          test -s logs/matrix-calculator.log
+          cp logs/matrix-calculator.log captures/log4j-file.log
           kill $APP_PID
       - uses: actions/upload-artifact@v4
         if: always()
