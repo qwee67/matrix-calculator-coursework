@@ -67,16 +67,25 @@ jobs:
           sleep 2
           xdotool mousemove 1200 800
           import -window root captures/07-error.png
-          xdotool key Return
-          sleep 1
+          kill "$APP_PID" 2>/dev/null || true
+          wait "$APP_PID" || true
           printf '1 2\n3 abc\n' > /tmp/matrix_bad.txt
-          xdotool mousemove --window "$WINDOW_ID" 250 58 click 1 key ctrl+a type /tmp/matrix_bad.txt
+          java -jar project/build/libs/*.jar >>captures/application.log 2>&1 &
+          APP_PID=$!
+          sleep 20
+          WINDOW_ID=$(xdotool search --onlyvisible --name 'Матричный' | head -n 1)
+          xdotool mousemove --window "$WINDOW_ID" 250 24 click 1 type /tmp/matrix_a.txt
+          xdotool mousemove --window "$WINDOW_ID" 250 58 click 1 type /tmp/matrix_bad.txt
           xdotool mousemove --window "$WINDOW_ID" 85 568 click 1
           sleep 2
           xdotool mousemove 1200 800
           import -window root captures/08-invalid-number.png
-          xdotool key Return
-          sleep 1
+          kill "$APP_PID" 2>/dev/null || true
+          wait "$APP_PID" || true
+          java -jar project/build/libs/*.jar >>captures/application.log 2>&1 &
+          APP_PID=$!
+          sleep 20
+          WINDOW_ID=$(xdotool search --onlyvisible --name 'Матричный' | head -n 1)
           xdotool mousemove --window "$WINDOW_ID" 240 568 click 1
           sleep 2
           xdotool mousemove 1200 800
